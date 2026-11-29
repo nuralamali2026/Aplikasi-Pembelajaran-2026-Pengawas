@@ -3830,17 +3830,32 @@ function doPost(e) {
 
         let activeUrlAllowedSubjects = null;
 
+        function ensureAllowedSubjectsOptions(subSel, allowedList) {
+            if (!subSel || !Array.isArray(allowedList) || allowedList.length === 0) return;
+            const currentVal = subSel.value;
+            const placeholderOpt = Array.from(subSel.options).find(opt => !opt.value);
+            const placeholderHtml = placeholderOpt
+                ? `<option value="">${escapeHtml(placeholderOpt.textContent)}</option>`
+                : `<option value="">-- Pilih Mata Pelajaran --</option>`;
+
+            const itemsHtml = allowedList.map(subj =>
+                `<option value="${escapeHtml(subj)}">${escapeHtml(subj)}</option>`
+            ).join("");
+
+            subSel.innerHTML = (allowedList.length === 1 ? "" : placeholderHtml) + itemsHtml;
+            subSel.disabled = false;
+
+            if (allowedList.length === 1) {
+                subSel.value = allowedList[0];
+            } else if (allowedList.includes(currentVal)) {
+                subSel.value = currentVal;
+            }
+        }
+
         function filterStudentSubjectDropdownByUrlPreset() {
             const subSel = document.getElementById("studentSubjectSelect");
             if (!subSel || !Array.isArray(activeUrlAllowedSubjects) || activeUrlAllowedSubjects.length === 0) return;
-            const currentVal = subSel.value;
-            const validOptions = Array.from(subSel.options).filter(opt => !opt.value || activeUrlAllowedSubjects.includes(opt.value));
-            subSel.innerHTML = validOptions.map(opt => `<option value="${escapeHtml(opt.value)}">${escapeHtml(opt.textContent)}</option>`).join("");
-            if (activeUrlAllowedSubjects.length === 1) {
-                subSel.value = activeUrlAllowedSubjects[0];
-            } else if (activeUrlAllowedSubjects.includes(currentVal)) {
-                subSel.value = currentVal;
-            }
+            ensureAllowedSubjectsOptions(subSel, activeUrlAllowedSubjects);
         }
 
         function applyUrlExamPresetToStudentForm() {
@@ -3862,12 +3877,14 @@ function doPost(e) {
             const paramMapel2 = params.get("mapel2");
 
             const allowedList = [];
-            if (paramMapel1) allowedList.push(paramMapel1);
-            if (paramMode === "2" && paramMapel2 && !allowedList.includes(paramMapel2)) {
-                allowedList.push(paramMapel2);
+            if (paramMapel1 && paramMapel1.trim()) allowedList.push(paramMapel1.trim());
+            if (paramMode === "2" && paramMapel2 && paramMapel2.trim() && !allowedList.includes(paramMapel2.trim())) {
+                allowedList.push(paramMapel2.trim());
             }
             if (allowedList.length > 0) {
                 activeUrlAllowedSubjects = allowedList;
+                const subSelImmediate = document.getElementById("studentSubjectSelect");
+                ensureAllowedSubjectsOptions(subSelImmediate, allowedList);
             }
 
             if (paramPaket && PAKET_KELAS_MAP[paramPaket]) {
