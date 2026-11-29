@@ -659,25 +659,53 @@
                                 <option value="GLOBAL_ONCE">1× Per Nama untuk Seluruh Ujian</option>
                             </select>
                         </div>
-                        <div class="p-3.5 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-2">
+                        <div class="p-3.5 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-2.5">
                             <div class="flex items-center justify-between">
                                 <label class="text-[11px] font-extrabold uppercase text-indigo-900">
-                                    <i class="fa-solid fa-cloud-arrow-up mr-1"></i>Server Cloud (Sinkron Semua HP)
+                                    <i class="fa-solid fa-cloud-arrow-up mr-1"></i>Server Cloud &amp; Code Google Apps Script
                                 </label>
                                 <span id="adminCloudBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Aktif</span>
                             </div>
-                            <input type="url" id="settingCloudEndpointInput" placeholder="URL Firebase RTDB (.json) atau Google Apps Script..."
+                            <input type="url" id="settingCloudEndpointInput" placeholder="Tempel URL Web App Google Apps Script / Firebase (.json)..."
                                 class="w-full px-3 py-2 rounded-xl border border-indigo-200 text-[11px] font-mono bg-white">
+                            <p class="text-[10px] text-indigo-800">
+                                1. Buka <strong>script.google.com</strong> &rarr; tempel kode di bawah &rarr; <strong>Deploy &rarr; Web App (Anyone)</strong> &rarr; tempel URL-nya di atas.
+                            </p>
+                            <textarea id="appsScriptCodePreviewBox" readonly rows="5"
+                                class="w-full p-2.5 rounded-xl bg-slate-900 text-emerald-300 font-mono text-[10px] leading-relaxed border border-slate-700 select-all"></textarea>
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <p class="text-[10px] text-indigo-800">Otomatis terbawa di dalam Link Ujian agar semua HP siswa tersambung ke 1 database.</p>
-                                <button type="button" onclick="copyGoogleAppsScriptTemplate()" class="px-2.5 py-1 rounded-lg bg-white border border-indigo-300 text-indigo-800 text-[10px] font-bold hover:bg-indigo-100">
-                                    <i class="fa-solid fa-code mr-1"></i>Salin Kode Server Gratis
+                                <button type="button" onclick="copyGoogleAppsScriptTemplate()" class="w-full py-2 px-3 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-extrabold flex items-center justify-center gap-1.5 shadow-sm">
+                                    <i class="fa-solid fa-copy"></i>
+                                    <span>Salin Kode Google Apps Script Lengkap</span>
                                 </button>
                             </div>
                         </div>
                         <button type="button" id="saveGeneralSettingsBtn" class="w-full py-3 rounded-xl font-extrabold text-xs text-white bg-blue-800 hover:bg-blue-900">
                             Simpan Pengaturan Lembaga
                         </button>
+
+                        <!-- Ekspor File HTML & Kode Sumber Permanen -->
+                        <div class="p-3.5 rounded-2xl bg-emerald-50/90 border border-emerald-200 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-extrabold uppercase text-emerald-950">
+                                    <i class="fa-solid fa-file-code mr-1"></i>Kode &amp; File HTML Permanen
+                                </span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-200 text-emerald-900">Siap Hosting</span>
+                            </div>
+                            <p class="text-[10px] text-emerald-800 leading-relaxed">
+                                Unduh file <strong>index.html</strong> permanen yang sudah tertanam seluruh pengaturan Anda (Logo, Nama Lembaga, Foto &amp; Nama Pengawas, Akun Admin/Guru, serta URL Apps Script) agar bisa langsung di-upload ke hosting/domain permanen.
+                            </p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <button type="button" onclick="downloadPermanentStandaloneHtml()" class="py-2.5 px-3 rounded-xl font-extrabold text-[11px] text-white bg-emerald-700 hover:bg-emerald-800 flex items-center justify-center gap-1.5 shadow-sm">
+                                    <i class="fa-solid fa-download"></i>
+                                    <span>Download File Permanen (.HTML)</span>
+                                </button>
+                                <button type="button" onclick="copyPermanentSourceCode()" class="py-2.5 px-3 rounded-xl font-extrabold text-[11px] text-emerald-900 bg-white hover:bg-emerald-100 border border-emerald-300 flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-copy"></i>
+                                    <span>Salin Kode HTML Lengkap</span>
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="lg:col-span-7 glass-card rounded-3xl p-5 space-y-4">
@@ -964,10 +992,124 @@
 
         const DEFAULT_CLOUD_ENDPOINT = "https://pkbm-kartika-bhakti-default-rtdb.asia-southeast1.firebasedatabase.app/evaluasi_kb.json";
 
+        const GOOGLE_APPS_SCRIPT_CODE = `// ==================== GOOGLE APPS SCRIPT SERVER - PKBM KARTIKA BHAKTI ====================
+// Cara Pasang:
+// 1. Buka https://script.google.com -> klik "Project Baru"
+// 2. Hapus isi bawaan lalu tempel seluruh kode ini dan simpan (Ctrl+S)
+// 3. Klik "Deploy" -> "New deployment" -> pilih jenis "Web app"
+// 4. Execute as: "Me" | Who has access: "Anyone" -> klik Deploy
+// 5. Salin URL Web App yang muncul lalu tempel di menu Pengaturan Admin!
+
+function getOrCreateSheet(name, headers) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.create("Database_Evaluasi_PKBM_Kartika_Bhakti");
+  var sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name);
+    if (headers && headers.length) sheet.appendRow(headers);
+  }
+  return sheet;
+}
+
+function doGet(e) {
+  var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : "GET_RESULTS";
+  if (action === "GET_CONFIG") {
+    var cfgSheet = getOrCreateSheet("Pengaturan", ["KUNCI", "JSON_DATA", "UPDATED_AT"]);
+    var rows = cfgSheet.getDataRange().getValues();
+    var cfg = null;
+    var unlocks = {};
+    for (var i = 1; i < rows.length; i++) {
+      if (rows[i][0] === "APP_CONFIG" && rows[i][1]) cfg = JSON.parse(rows[i][1]);
+      if (rows[i][0] === "RETAKE_UNLOCKS" && rows[i][1]) unlocks = JSON.parse(rows[i][1]);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ config: cfg, unlocks: unlocks }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var resSheet = getOrCreateSheet("Hasil_Evaluasi", [
+    "ID", "JSON_DATA", "NAMA_PESERTA", "PAKET", "KELAS", "MATA_PELAJARAN", "BENAR_PG", "SKOR_PG", "STATUS", "PENGAWAS", "WAKTU"
+  ]);
+  var data = resSheet.getDataRange().getValues();
+  var out = [];
+  for (var j = 1; j < data.length; j++) {
+    if (data[j][1]) {
+      try { out.push(JSON.parse(data[j][1])); } catch (err) {}
+    }
+  }
+  return ContentService.createTextOutput(JSON.stringify({ results: out }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var body = JSON.parse(e.postData.contents || "{}");
+  if (body.action === "SAVE_CONFIG") {
+    var cfgSheet = getOrCreateSheet("Pengaturan", ["KUNCI", "JSON_DATA", "UPDATED_AT"]);
+    var rows = cfgSheet.getDataRange().getValues();
+    var foundRow = -1;
+    for (var i = 1; i < rows.length; i++) {
+      if (rows[i][0] === "APP_CONFIG") { foundRow = i + 1; break; }
+    }
+    var rowVals = ["APP_CONFIG", JSON.stringify(body.config || {}), new Date().toISOString()];
+    if (foundRow > 0) cfgSheet.getRange(foundRow, 1, 1, 3).setValues([rowVals]);
+    else cfgSheet.appendRow(rowVals);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (body.action === "SAVE_UNLOCKS") {
+    var cfgSheet2 = getOrCreateSheet("Pengaturan", ["KUNCI", "JSON_DATA", "UPDATED_AT"]);
+    var rows2 = cfgSheet2.getDataRange().getValues();
+    var foundRow2 = -1;
+    for (var k = 1; k < rows2.length; k++) {
+      if (rows2[k][0] === "RETAKE_UNLOCKS") { foundRow2 = k + 1; break; }
+    }
+    var rowVals2 = ["RETAKE_UNLOCKS", JSON.stringify(body.unlocks || {}), new Date().toISOString()];
+    if (foundRow2 > 0) cfgSheet2.getRange(foundRow2, 1, 1, 3).setValues([rowVals2]);
+    else cfgSheet2.appendRow(rowVals2);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var resSheet = getOrCreateSheet("Hasil_Evaluasi", [
+    "ID", "JSON_DATA", "NAMA_PESERTA", "PAKET", "KELAS", "MATA_PELAJARAN", "BENAR_PG", "SKOR_PG", "STATUS", "PENGAWAS", "WAKTU"
+  ]);
+  if (body.action === "CLEAR_ALL") {
+    resSheet.clear();
+    resSheet.appendRow(["ID", "JSON_DATA", "NAMA_PESERTA", "PAKET", "KELAS", "MATA_PELAJARAN", "BENAR_PG", "SKOR_PG", "STATUS", "PENGAWAS", "WAKTU"]);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (body.record && body.record.id) {
+    var rec = body.record;
+    var existing = resSheet.getDataRange().getValues();
+    for (var m = 1; m < existing.length; m++) {
+      if (existing[m][0] === rec.id) {
+        return ContentService.createTextOutput(JSON.stringify({ ok: true, duplicate: true })).setMimeType(ContentService.MimeType.JSON);
+      }
+    }
+    resSheet.appendRow([
+      rec.id,
+      JSON.stringify(rec),
+      rec.studentName,
+      rec.paket,
+      rec.kelas,
+      rec.subject,
+      rec.pgCorrect,
+      rec.pgScore,
+      rec.passed ? "LULUS" : "REMEDIAL",
+      rec.tutorName,
+      rec.submittedAtFormatted
+    ]);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+}`;
+
         const DEFAULT_STAFF_ACCOUNTS = [
             { id: "acc_admin_1", role: "ADMIN", name: "Administrator PKBM Kartika Bhakti", username: "admin", password: "GURU2026" },
             { id: "acc_guru_1", role: "GURU", name: "Guru / Tutor PKBM Kartika Bhakti", username: "guru", password: "TUTOR2026" }
         ];
+
+        // /* EMBEDDED_PERMANENT_STATE_START */
+        const EMBEDDED_PERMANENT_CONFIG = null;
+        const EMBEDDED_PERMANENT_ACCOUNTS = null;
+        // /* EMBEDDED_PERMANENT_STATE_END */
 
         let appConfig = {
             orgName: "PKBM KARTIKA BHAKTI",
@@ -1453,11 +1595,18 @@
         }
 
         function loadAppConfig() {
+            if (EMBEDDED_PERMANENT_CONFIG && typeof EMBEDDED_PERMANENT_CONFIG === "object") {
+                appConfig = { ...appConfig, ...EMBEDDED_PERMANENT_CONFIG };
+            }
             try {
                 const raw = localStorage.getItem(STORAGE_KEYS.CONFIG);
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    appConfig = { ...appConfig, ...parsed };
+                    const embeddedTime = Number(EMBEDDED_PERMANENT_CONFIG?.updatedAt || 0);
+                    const localTime = Number(parsed?.updatedAt || 0);
+                    if (localTime >= embeddedTime) {
+                        appConfig = { ...appConfig, ...parsed };
+                    }
                 }
             } catch (e) {}
             appConfig.savedTutors = (appConfig.savedTutors || []).map(normalizeTutorEntry);
@@ -1684,24 +1833,29 @@
             const sKkm = document.getElementById("settingKkmInput");
             const sLock = document.getElementById("settingAttemptLockMode");
             const sCloud = document.getElementById("settingCloudEndpointInput");
+            const sCodeBox = document.getElementById("appsScriptCodePreviewBox");
             if (sOrg) sOrg.value = appConfig.orgName;
             if (sPrin) sPrin.value = appConfig.principalName;
             if (sKkm) sKkm.value = appConfig.passingGrade;
             if (sLock) sLock.value = appConfig.attemptLockMode;
             if (sCloud) sCloud.value = appConfig.cloudEndpointUrl || DEFAULT_CLOUD_ENDPOINT;
+            if (sCodeBox && !sCodeBox.value) sCodeBox.value = GOOGLE_APPS_SCRIPT_CODE;
 
             renderSavedTutorsList();
         }
 
         function loadStaffAccounts() {
+            const baseAccounts = (Array.isArray(EMBEDDED_PERMANENT_ACCOUNTS) && EMBEDDED_PERMANENT_ACCOUNTS.length > 0)
+                ? EMBEDDED_PERMANENT_ACCOUNTS
+                : DEFAULT_STAFF_ACCOUNTS;
             try {
                 const raw = localStorage.getItem(STORAGE_KEYS.ACCOUNTS);
-                staffAccounts = raw ? JSON.parse(raw) : [...DEFAULT_STAFF_ACCOUNTS];
+                staffAccounts = raw ? JSON.parse(raw) : [...baseAccounts];
                 if (!Array.isArray(staffAccounts) || staffAccounts.length === 0) {
-                    staffAccounts = [...DEFAULT_STAFF_ACCOUNTS];
+                    staffAccounts = [...baseAccounts];
                 }
             } catch (e) {
-                staffAccounts = [...DEFAULT_STAFF_ACCOUNTS];
+                staffAccounts = [...baseAccounts];
             }
         }
 
@@ -1869,32 +2023,64 @@
         }
 
         window.copyGoogleAppsScriptTemplate = function() {
-            const code = `function doGet(e) {
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Hasil") || SpreadsheetApp.getActiveSpreadsheet().insertSheet("Hasil");
-  var rows = sheet.getDataRange().getValues();
-  var out = [];
-  for (var i = 1; i < rows.length; i++) {
-    if (rows[i][1]) out.push(JSON.parse(rows[i][1]));
-  }
-  return ContentService.createTextOutput(JSON.stringify({ results: out })).setMimeType(ContentService.MimeType.JSON);
-}
-function doPost(e) {
-  var body = JSON.parse(e.postData.contents);
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Hasil") || SpreadsheetApp.getActiveSpreadsheet().insertSheet("Hasil");
-  if (body.action === "CLEAR_ALL") { sheet.clear(); return ContentService.createTextOutput("OK"); }
-  if (body.record) {
-    if (sheet.getLastRow() === 0) sheet.appendRow(["ID", "JSON_DATA", "NAMA", "PAKET", "KELAS", "MAPEL", "SKOR"]);
-    sheet.appendRow([body.record.id, JSON.stringify(body.record), body.record.studentName, body.record.paket, body.record.kelas, body.record.subject, body.record.pgScore]);
-  }
-  return ContentService.createTextOutput("OK");
-}`;
             const ta = document.createElement("textarea");
-            ta.value = code;
+            ta.value = GOOGLE_APPS_SCRIPT_CODE;
             document.body.appendChild(ta);
             ta.select();
             document.execCommand("copy");
             document.body.removeChild(ta);
-            showToast("Kode Google Apps Script berhasil disalin! Paste di script.google.com lalu Deploy Web App.", "success");
+            showToast("Kode Google Apps Script lengkap berhasil disalin! Paste di script.google.com lalu Deploy Web App.", "success");
+        };
+
+        function buildPermanentStandaloneHtmlString() {
+            const clonedDoc = document.documentElement.cloneNode(true);
+            // Pastikan tampilan awal pada file permanen selalu bersih di Portal Siswa
+            const viewIds = ["studentView", "examView", "resultView", "staffDashboardView"];
+            viewIds.forEach(id => {
+                const el = clonedDoc.querySelector(`#${id}`);
+                if (el) el.classList.toggle("hidden", id !== "studentView");
+            });
+            ["adminLoginModal", "confirmStartExamModal", "cameraCaptureModal", "toastBox"].forEach(id => {
+                const el = clonedDoc.querySelector(`#${id}`);
+                if (el) el.classList.add("hidden");
+            });
+            const navLabel = clonedDoc.querySelector("#navStaffBtnLabel");
+            if (navLabel) navLabel.textContent = "Login Guru / Admin";
+
+            let rawHtml = "<!DOCTYPE html>\n" + clonedDoc.outerHTML;
+            const safeConfigJson = JSON.stringify({ ...appConfig, updatedAt: Date.now() }).replace(/<\/script/gi, "<\\/script");
+            const safeAccountsJson = JSON.stringify(staffAccounts).replace(/<\/script/gi, "<\\/script");
+
+            rawHtml = rawHtml.replace(
+                /\/\/ \/\* EMBEDDED_PERMANENT_STATE_START \*\/[\s\S]*?\/\/ \/\* EMBEDDED_PERMANENT_STATE_END \*\//,
+                `// /* EMBEDDED_PERMANENT_STATE_START */\n        const EMBEDDED_PERMANENT_CONFIG = ${safeConfigJson};\n        const EMBEDDED_PERMANENT_ACCOUNTS = ${safeAccountsJson};\n        // /* EMBEDDED_PERMANENT_STATE_END */`
+            );
+            return rawHtml;
+        }
+
+        window.downloadPermanentStandaloneHtml = function() {
+            if (!isCurrentUserAdmin()) {
+                showToast("Hanya Admin yang dapat mengunduh file HTML permanen.", "error");
+                return;
+            }
+            const htmlContent = buildPermanentStandaloneHtmlString();
+            triggerBlobDownload(htmlContent, "index.html", "text/html;charset=utf-8");
+            showToast("File permanen index.html (tertanam logo, pengawas, akun & server) berhasil diunduh!", "success");
+        };
+
+        window.copyPermanentSourceCode = function() {
+            if (!isCurrentUserAdmin()) {
+                showToast("Hanya Admin yang dapat menyalin kode sumber permanen.", "error");
+                return;
+            }
+            const htmlContent = buildPermanentStandaloneHtmlString();
+            const ta = document.createElement("textarea");
+            ta.value = htmlContent;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            showToast("Seluruh kode HTML permanen aplikasi berhasil disalin ke clipboard!", "success");
         };
 
         window.backToStudentHome = function() {
