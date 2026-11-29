@@ -698,7 +698,12 @@
             <div id="adminTabSettings" class="hidden admin-only-el space-y-5">
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
                     <div class="lg:col-span-5 glass-card rounded-3xl p-5 space-y-3.5">
-                        <h3 class="font-extrabold text-base text-slate-900">Pengaturan Lembaga &amp; Ujian</h3>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="font-extrabold text-base text-slate-900">Pengaturan Lembaga &amp; Ujian</h3>
+                            <span id="settingsDirtyStateBadge" class="hidden px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">
+                                <i class="fa-solid fa-pen mr-1"></i>Perubahan belum disimpan ke Cloud — Klik Simpan Pengaturan Lembaga
+                            </span>
+                        </div>
                         <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3.5">
                             <div id="settingOrgLogoPreview" class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-950 via-indigo-900 to-amber-500 border border-slate-300 overflow-hidden flex items-center justify-center text-amber-300 shrink-0 shadow-sm">
                                 <i class="fa-solid fa-graduation-cap text-2xl"></i>
@@ -1245,6 +1250,67 @@ function doPost(e) {
         let adminSelectedSubject = "ALL";
         let editingTutorIndex = -1;
         let draftTutorPhotoDataUrl = "";
+        let isEditingSettings = false;
+        let currentActiveAdminTab = "results";
+        let settingsEditCooldownUntil = 0;
+
+        function setSettingsDirtyState(isDirty) {
+            isEditingSettings = Boolean(isDirty);
+            if (isDirty) {
+                settingsEditCooldownUntil = Date.now() + 90000;
+            }
+            const badge = document.getElementById("settingsDirtyStateBadge");
+            if (badge) {
+                badge.classList.toggle("hidden", !isDirty);
+            }
+        }
+
+        function isSettingsFormActivelyEdited() {
+            if (isEditingSettings) return true;
+            if (Date.now() < settingsEditCooldownUntil) return true;
+            if (currentActiveAdminTab === "settings" && currentStaffUser) return true;
+            const activeEl = document.activeElement;
+            if (activeEl && ["INPUT", "TEXTAREA", "SELECT"].includes(activeEl.tagName)) {
+                if (activeEl.closest("#adminTabSettings") || activeEl.closest("#staffDashboardView")) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function captureLiveSettingsFromInputsToDraft() {
+            const sOrg = document.getElementById("settingOrgNameInput");
+            const sPrin = document.getElementById("settingPrincipalNameInput");
+            const sKkm = document.getElementById("settingKkmInput");
+            const sDur = document.getElementById("settingExamDurationInput");
+            const sEssayW = document.getElementById("settingEssayWeightInput");
+            const sLock = document.getElementById("settingAttemptLockMode");
+            const sCloud = document.getElementById("settingCloudEndpointInput");
+
+            if (sOrg && sOrg.value.trim()) appConfig.orgName = sOrg.value.trim();
+            if (sPrin && sPrin.value.trim()) appConfig.principalName = sPrin.value.trim();
+            if (sKkm && sKkm.value !== "") {
+                appConfig.passingGrade = Math.min(100, Math.max(0, Number(sKkm.value || 70)));
+            }
+            if (sDur && sDur.value !== "") {
+                appConfig.examDurationMinutes = Math.min(360, Math.max(0, Number(sDur.value ?? 90)));
+            }
+            if (sEssayW && sEssayW.value !== "") {
+                appConfig.essayWeightPercent = Math.min(100, Math.max(0, Number(sEssayW.value ?? 30)));
+            }
+            if (sLock && sLock.value) {
+                appConfig.attemptLockMode = sLock.value;
+            }
+            if (sCloud) {
+                const cloudVal = sCloud.value.trim();
+                if (cloudVal) appConfig.cloudEndpointUrl = cloudVal;
+            }
+            appConfig.updatedAt = Date.now();
+            try {
+                localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(appConfig));
+            } catch (e) {}
+            applyConfigToUI(true);
+        }
 
         function getGradeCurriculumProfile(paket, kelas) {
             const kelasNum = parseInt(String(kelas).replace(/\D/g, ""), 10) || 4;
@@ -1869,6 +1935,7 @@ function doPost(e) {
         }
 
         async function syncAppConfigFromCloud() {
+            if (isSettingsFormActivelyEdited()) return;
             const urls = getCloudBaseUrls();
             if (!urls) return;
             try {
@@ -1891,11 +1958,14 @@ function doPost(e) {
                     }
                 }
 
+                if (isSettingsFormActivelyEdited()) return;
+
                 if (remoteCfg && typeof remoteCfg === "object") {
                     const localTime = Number(appConfig.updatedAt || 0);
                     const remoteTime = Number(remoteCfg.updatedAt || 1);
-                    if (remoteTime >= localTime) {
-                        appConfig = { ...appConfig, ...remoteCfg };
+                    if (remoteTime > localTime) {
+                        const preservedLogo = (!remoteCfg.orgLogoDataUrl && appConfig.orgLogoDataUrl) ? appConfig.orgLogoDataUrl : (remoteCfg.orgLogoDataUrl || "");
+                        appConfig = { ...appConfig, ...remoteCfg, orgLogoDataUrl: preservedLogo };
                         appConfig.savedTutors = (appConfig.savedTutors || []).map(normalizeTutorEntry);
                         if (!urlAssignedTutorOverride) {
                             const activeProf = getActiveTutorProfile();
@@ -1905,7 +1975,7 @@ function doPost(e) {
                         try {
                             localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(appConfig));
                         } catch (e) {}
-                        applyConfigToUI();
+                        applyConfigToUI(false);
                     }
                 }
 
@@ -1919,7 +1989,7 @@ function doPost(e) {
             } catch (e) {}
         }
 
-        function applyConfigToUI() {
+        function applyConfigToUI(skipFormInputOverwrite = false) {
             const orgTitle = document.getElementById("navOrgTitle");
             const heroOrgTitle = document.getElementById("heroOrgTitle");
             const navLogoBox = document.getElementById("navOrgLogoBox");
@@ -1987,21 +2057,24 @@ function doPost(e) {
             }
             if (heroKkm) heroKkm.textContent = String(appConfig.passingGrade);
 
-            const sOrg = document.getElementById("settingOrgNameInput");
-            const sPrin = document.getElementById("settingPrincipalNameInput");
-            const sKkm = document.getElementById("settingKkmInput");
-            const sDur = document.getElementById("settingExamDurationInput");
-            const sEssayW = document.getElementById("settingEssayWeightInput");
-            const sLock = document.getElementById("settingAttemptLockMode");
-            const sCloud = document.getElementById("settingCloudEndpointInput");
+            const protectInputs = skipFormInputOverwrite || isSettingsFormActivelyEdited();
+            if (!protectInputs) {
+                const sOrg = document.getElementById("settingOrgNameInput");
+                const sPrin = document.getElementById("settingPrincipalNameInput");
+                const sKkm = document.getElementById("settingKkmInput");
+                const sDur = document.getElementById("settingExamDurationInput");
+                const sEssayW = document.getElementById("settingEssayWeightInput");
+                const sLock = document.getElementById("settingAttemptLockMode");
+                const sCloud = document.getElementById("settingCloudEndpointInput");
+                if (sOrg) sOrg.value = appConfig.orgName;
+                if (sPrin) sPrin.value = appConfig.principalName;
+                if (sKkm) sKkm.value = appConfig.passingGrade;
+                if (sDur) sDur.value = Number(appConfig.examDurationMinutes ?? 90);
+                if (sEssayW) sEssayW.value = Number(appConfig.essayWeightPercent ?? 30);
+                if (sLock) sLock.value = appConfig.attemptLockMode;
+                if (sCloud) sCloud.value = appConfig.cloudEndpointUrl || DEFAULT_CLOUD_ENDPOINT;
+            }
             const sCodeBox = document.getElementById("appsScriptCodePreviewBox");
-            if (sOrg) sOrg.value = appConfig.orgName;
-            if (sPrin) sPrin.value = appConfig.principalName;
-            if (sKkm) sKkm.value = appConfig.passingGrade;
-            if (sDur) sDur.value = Number(appConfig.examDurationMinutes ?? 90);
-            if (sEssayW) sEssayW.value = Number(appConfig.essayWeightPercent ?? 30);
-            if (sLock) sLock.value = appConfig.attemptLockMode;
-            if (sCloud) sCloud.value = appConfig.cloudEndpointUrl || DEFAULT_CLOUD_ENDPOINT;
             if (sCodeBox && !sCodeBox.value) sCodeBox.value = GOOGLE_APPS_SCRIPT_CODE;
 
             renderSavedTutorsList();
@@ -2189,6 +2262,7 @@ function doPost(e) {
         }
 
         window.copyGoogleAppsScriptTemplate = function() {
+            captureLiveSettingsFromInputsToDraft();
             const ta = document.createElement("textarea");
             ta.value = GOOGLE_APPS_SCRIPT_CODE;
             document.body.appendChild(ta);
@@ -2199,6 +2273,7 @@ function doPost(e) {
         };
 
         function buildPermanentStandaloneHtmlString() {
+            captureLiveSettingsFromInputsToDraft();
             const clonedDoc = document.documentElement.cloneNode(true);
             const viewIds = ["studentView", "examView", "resultView", "staffDashboardView"];
             viewIds.forEach(id => {
@@ -2980,6 +3055,7 @@ function doPost(e) {
                 showToast("Hanya Admin yang dapat mengakses menu ini.", "error");
                 return;
             }
+            currentActiveAdminTab = tabName;
             const map = {
                 results: { tab: "adminTabResults", btn: "tabBtnResults" },
                 questions: { tab: "adminTabQuestions", btn: "tabBtnQuestions" },
@@ -2999,6 +3075,8 @@ function doPost(e) {
             });
             if (tabName === "questions") {
                 populateBankSelectors();
+            } else if (tabName === "settings") {
+                applyConfigToUI(isEditingSettings);
             }
         };
 
@@ -3871,15 +3949,101 @@ function doPost(e) {
             syncResultsWithCloud(true);
 
             setInterval(() => {
-                syncResultsWithCloud(true);
-            }, 8000);
+                if (!isSettingsFormActivelyEdited()) {
+                    syncResultsWithCloud(true);
+                }
+            }, 45000);
 
             document.getElementById("syncNowResultsBtn")?.addEventListener("click", () => {
                 syncResultsWithCloud(false);
             });
+            // Pengaturan Lembaga & Guru Pengawas (Input Lock & Draft Real-Time)
+            [
+                "settingOrgNameInput",
+                "settingPrincipalNameInput",
+                "settingKkmInput",
+                "settingExamDurationInput",
+                "settingEssayWeightInput",
+                "settingAttemptLockMode",
+                "settingCloudEndpointInput"
+            ].forEach(fieldId => {
+                const el = document.getElementById(fieldId);
+                if (!el) return;
+                el.addEventListener("focus", () => {
+                    setSettingsDirtyState(true);
+                });
+                el.addEventListener("input", () => {
+                    setSettingsDirtyState(true);
+                    captureLiveSettingsFromInputsToDraft();
+                });
+                el.addEventListener("change", () => {
+                    setSettingsDirtyState(true);
+                    captureLiveSettingsFromInputsToDraft();
+                });
+            });
 
-            document.getElementById("studentNameInput")?.addEventListener("input", checkDuplicateStudentLive);
+            document.getElementById("settingOrgLogoInput")?.addEventListener("change", e => {
+                if (!isCurrentUserAdmin()) return;
+                const file = e.target.files?.[0];
+                if (!file) return;
+                setSettingsDirtyState(true);
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const maxSide = 192;
+                        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+                        const w = Math.max(1, Math.round(img.width * scale));
+                        const h = Math.max(1, Math.round(img.height * scale));
+                        const canvas = document.createElement("canvas");
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext("2d");
+                        ctx.drawImage(img, 0, 0, w, h);
+                        appConfig.orgLogoDataUrl = canvas.toDataURL("image/png");
+                        appConfig.updatedAt = Date.now();
+                        try {
+                            localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(appConfig));
+                        } catch (err) {}
+                        applyConfigToUI(true);
+                        showToast("Logo lembaga terpasang! Klik 'Simpan Pengaturan Lembaga' untuk menyinkronkan ke Cloud.", "success");
+                    };
+                    img.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+                e.target.value = "";
+            });
 
+            document.getElementById("resetOrgLogoBtn")?.addEventListener("click", () => {
+                if (!isCurrentUserAdmin()) return;
+                setSettingsDirtyState(true);
+                appConfig.orgLogoDataUrl = "";
+                appConfig.updatedAt = Date.now();
+                try {
+                    localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(appConfig));
+                } catch (err) {}
+                applyConfigToUI(true);
+                showToast("Logo lembaga dikembalikan ke ikon bawaan. Klik Simpan Pengaturan Lembaga untuk memperbarui Cloud.", "info");
+            });
+
+            document.getElementById("saveGeneralSettingsBtn")?.addEventListener("click", async () => {
+                if (!isCurrentUserAdmin()) return;
+                captureLiveSettingsFromInputsToDraft();
+                appConfig.orgName = document.getElementById("settingOrgNameInput").value.trim() || "PKBM KARTIKA BHAKTI";
+                appConfig.principalName = document.getElementById("settingPrincipalNameInput").value.trim() || "Kepala PKBM Kartika Bhakti";
+                appConfig.passingGrade = Math.min(100, Math.max(0, Number(document.getElementById("settingKkmInput").value || 70)));
+                appConfig.examDurationMinutes = Math.min(360, Math.max(0, Number(document.getElementById("settingExamDurationInput").value ?? 90)));
+                appConfig.essayWeightPercent = Math.min(100, Math.max(0, Number(document.getElementById("settingEssayWeightInput").value ?? 30)));
+                appConfig.attemptLockMode = document.getElementById("settingAttemptLockMode").value;
+                const cloudVal = (document.getElementById("settingCloudEndpointInput")?.value || "").trim();
+                appConfig.cloudEndpointUrl = cloudVal || DEFAULT_CLOUD_ENDPOINT;
+                setSettingsDirtyState(false);
+                saveAppConfig(true);
+                await syncResultsWithCloud(true);
+                showToast("Pengaturan lembaga, logo, durasi, bobot uraian & server cloud berhasil disimpan!", "success");
+            });
+
+            // Pemilih Program Kejar Paket (Paket A, B, C) pada Portal Siswa
             document.querySelectorAll('input[name="studentPaketRadio"]').forEach(radio => {
                 radio.addEventListener("change", () => {
                     const pkt = radio.value;
@@ -3887,10 +4051,10 @@ function doPost(e) {
                     const subSel = document.getElementById("studentSubjectSelect");
                     if (!kelasSel || !subSel) return;
 
-                    const kelasArr = PAKET_KELAS_MAP[pkt] || [];
+                    const kelasList = PAKET_KELAS_MAP[pkt] || [];
                     kelasSel.disabled = false;
-                    kelasSel.innerHTML = `<option value="">-- Pilih Kelas --</option>` +
-                        kelasArr.map(k => `<option value="${k}">${k}</option>`).join("");
+                    kelasSel.innerHTML = `<option value="">-- Pilih Tingkat Kelas --</option>` +
+                        kelasList.map(k => `<option value="${k}">${k}</option>`).join("");
 
                     subSel.disabled = false;
                     const subjects = getSubjectsForPaketAndKelas(pkt, "");
