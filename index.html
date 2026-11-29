@@ -98,7 +98,12 @@
                         <div class="space-y-0.5">
                             <div class="text-amber-300 font-bold uppercase tracking-wider text-[10px]">Guru / Tutor Pengawas Aktif</div>
                             <div id="heroActiveTutorName" class="font-extrabold text-sm text-white">Tutor PKBM Kartika Bhakti</div>
-                            <div class="text-blue-200 text-[11px]">KKM Kelulusan: <strong id="heroKkmLabel">70</strong></div>
+                            <div class="text-blue-200 text-[11px] flex flex-wrap items-center gap-2">
+                                <span>KKM: <strong id="heroKkmLabel">70</strong></span>
+                                <span id="cloudSyncStatusPill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+                                    <i class="fa-solid fa-cloud mr-1"></i>Sinkron Online Aktif
+                                </span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -533,6 +538,9 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="syncNowResultsBtn" class="px-3.5 py-2 rounded-xl font-bold text-xs bg-indigo-700 text-white hover:bg-indigo-800">
+                                <i class="fa-solid fa-rotate mr-1"></i>Muat Data Terbaru (Semua HP)
+                            </button>
                             <button type="button" id="downloadFilteredCsvBtn" class="px-3.5 py-2 rounded-xl font-bold text-xs bg-slate-800 text-white hover:bg-slate-900">
                                 <i class="fa-solid fa-file-csv mr-1"></i>Unduh Filter (.CSV)
                             </button>
@@ -650,6 +658,22 @@
                                 <option value="PER_SUBJECT">1× Per Nama untuk Setiap Mata Pelajaran</option>
                                 <option value="GLOBAL_ONCE">1× Per Nama untuk Seluruh Ujian</option>
                             </select>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <label class="text-[11px] font-extrabold uppercase text-indigo-900">
+                                    <i class="fa-solid fa-cloud-arrow-up mr-1"></i>Server Cloud (Sinkron Semua HP)
+                                </label>
+                                <span id="adminCloudBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Aktif</span>
+                            </div>
+                            <input type="url" id="settingCloudEndpointInput" placeholder="URL Firebase RTDB (.json) atau Google Apps Script..."
+                                class="w-full px-3 py-2 rounded-xl border border-indigo-200 text-[11px] font-mono bg-white">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <p class="text-[10px] text-indigo-800">Otomatis terbawa di dalam Link Ujian agar semua HP siswa tersambung ke 1 database.</p>
+                                <button type="button" onclick="copyGoogleAppsScriptTemplate()" class="px-2.5 py-1 rounded-lg bg-white border border-indigo-300 text-indigo-800 text-[10px] font-bold hover:bg-indigo-100">
+                                    <i class="fa-solid fa-code mr-1"></i>Salin Kode Server Gratis
+                                </button>
+                            </div>
                         </div>
                         <button type="button" id="saveGeneralSettingsBtn" class="w-full py-3 rounded-xl font-extrabold text-xs text-white bg-blue-800 hover:bg-blue-900">
                             Simpan Pengaturan Lembaga
@@ -938,6 +962,8 @@
             UNLOCKS: "pkbm_kb_retake_unlocks_v6"
         };
 
+        const DEFAULT_CLOUD_ENDPOINT = "https://pkbm-kartika-bhakti-default-rtdb.asia-southeast1.firebasedatabase.app/evaluasi_kb.json";
+
         const DEFAULT_STAFF_ACCOUNTS = [
             { id: "acc_admin_1", role: "ADMIN", name: "Administrator PKBM Kartika Bhakti", username: "admin", password: "GURU2026" },
             { id: "acc_guru_1", role: "GURU", name: "Guru / Tutor PKBM Kartika Bhakti", username: "guru", password: "TUTOR2026" }
@@ -949,6 +975,7 @@
             principalName: "Kepala PKBM Kartika Bhakti",
             passingGrade: 70,
             attemptLockMode: "PER_SUBJECT",
+            cloudEndpointUrl: DEFAULT_CLOUD_ENDPOINT,
             activeTutor: "Tutor PKBM Kartika Bhakti",
             activeTutorPhoto: "",
             savedTutors: [
@@ -1318,67 +1345,53 @@
                     } else {
                         // Paket C (Kelas 10, 11, 12) - Tingkat kesulitan SMA/MA bertahap
                         if (kelasNum === 10) {
-                            const u1 = (nomor % 7) + 4;
-                            const beda = (nomor % 5) + 3;
-                            const sukuKe = (nomor % 6) + 8;
-                            const ans = u1 + (sukuKe - 1) * beda;
-                            questionText = `[Paket C Kelas 10 • Barisan Aritmetika] Diketahui barisan aritmetika dengan suku pertama a = ${u1} dan beda b = ${beda}. Nilai suku ke-${sukuKe} (U_${sukuKe}) adalah... (Butir ${nomor})`;
-                            options = arrangeOptionsWithCorrect(String(ans), [String(ans + beda), String(u1 + sukuKe * beda), String(ans - beda)], correctIdx);
-                            explanation = `U_${sukuKe} = ${u1} + (${sukuKe - 1})(${beda}) = ${ans}.`;
+                            const a1 = (nomor % 7) + 3;
+                            const beda = (nomor % 5) + 2;
+                            const sukuN = (nomor % 6) + 5;
+                            const ans = a1 + (sukuN - 1) * beda;
+                            questionText = `[Paket C Kelas 10 • Barisan Aritmetika] Diketahui barisan aritmetika dengan suku pertama U₁ = ${a1} dan beda b = ${beda}. Nilai suku ke-${sukuN} (U${sukuN}) adalah... (Butir ${nomor})`;
+                            options = arrangeOptionsWithCorrect(String(ans), [String(ans + beda), String(a1 * sukuN), String(ans - beda)], correctIdx);
+                            explanation = `U${sukuN} = ${a1} + (${sukuN} - 1) × ${beda} = ${ans}.`;
                         } else if (kelasNum === 11) {
-                            const a = (nomor % 5) + 2;
-                            const b = (nomor % 7) + 3;
-                            const x0 = (nomor % 4) + 2;
-                            const turunanDiX0 = 2 * a * x0 + b;
-                            questionText = `[Paket C Kelas 11 • Kalkulus Turunan] Diketahui fungsi f(x) = ${a}x² + ${b}x - 9. Nilai turunan pertama f'(${x0}) adalah... (Butir ${nomor})`;
-                            options = arrangeOptionsWithCorrect(String(turunanDiX0), [String(a * x0 * x0 + b * x0 - 9), String(2 * a + b), String(turunanDiX0 + 4)], correctIdx);
-                            explanation = `f'(x) = ${2 * a}x + ${b}, sehingga f'(${x0}) = ${2 * a}(${x0}) + ${b} = ${turunanDiX0}.`;
+                            const k = (nomor % 6) + 2;
+                            const m = (nomor % 7) + 3;
+                            const x0 = (nomor % 4) + 1;
+                            const gradien = (2 * k * x0) + m;
+                            questionText = `[Paket C Kelas 11 • Kalkulus Turunan] Diketahui fungsi f(x) = ${k}x² + ${m}x - 5. Nilai turunan pertama f'(${x0}) adalah... (Butir ${nomor})`;
+                            options = arrangeOptionsWithCorrect(String(gradien), [String(k * x0 + m), String(gradien + k), String(2 * k + m)], correctIdx);
+                            explanation = `f'(x) = ${2 * k}x + ${m}, maka f'(${x0}) = ${gradien}.`;
                         } else {
                             const batasAtas = (nomor % 4) + 2;
-                            const koef = 3 * ((nomor % 3) + 1);
+                            const koef = 3 * ((nomor % 4) + 1);
                             const ans = (koef / 3) * Math.pow(batasAtas, 3);
-                            questionText = `[Paket C Kelas 12 • Integral Tentu HOTS] Hitunglah nilai integral tentu ∫₀^${batasAtas} ${koef}x² dx pada evaluasi akhir nomor ${nomor}!`;
+                            questionText = `[Paket C Kelas 12 • Integral Tentu HOTS] Tentukan nilai dari integral tentu ∫₀^${batasAtas} ${koef}x² dx pada evaluasi akhir nomor ${nomor}!`;
                             options = arrangeOptionsWithCorrect(String(ans), [String(koef * batasAtas * batasAtas), String(ans + batasAtas), String(Math.round(ans / 2))], correctIdx);
-                            explanation = `[${koef / 3}x³] dari 0 ke ${batasAtas} = ${koef / 3} × ${batasAtas}³ = ${ans}.`;
+                            explanation = `[(${koef}/3)x³]₀^${batasAtas} = ${koef / 3} × ${batasAtas}³ = ${ans}.`;
                         }
                     }
                 } else {
-                    // Soal Non-Matematika: Topik, Struktur Kalimat, dan Level Kognitif (C1-C6) berbeda di tiap kelas!
-                    const uniqueKey = `${paket}-K${kelasNum}-${subHash}-${nomor}`;
-                    if (kelasNum === 4) {
-                        questionText = `[Paket A • Kelas 4 • Tingkat Dasar] ${profile.scenarioPrefix}, contoh nyata yang paling tepat untuk materi "${topic}" pada soal ke-${nomor} adalah...`;
-                    } else if (kelasNum === 5) {
-                        questionText = `[Paket A • Kelas 5 • Tingkat Pemahaman] ${profile.scenarioPrefix}, mengapa penerapan konsep "${topic}" sangat penting dalam menyelesaikan persoalan nomor ${nomor}?`;
-                    } else if (kelasNum === 6) {
-                        questionText = `[Paket A • Kelas 6 • Tingkat Penalaran] ${profile.scenarioPrefix}, apabila terjadi permasalahan terkait "${topic}", kesimpulan dan tindakan terbaik (Butir ${nomor}) adalah...`;
-                    } else if (kelasNum === 7) {
-                        questionText = `[Paket B • Kelas 7 • Klasifikasi Konsep] ${profile.scenarioPrefix}, ciri utama yang membedakan "${topic}" dengan konsep lainnya pada kajian nomor ${nomor} adalah...`;
-                    } else if (kelasNum === 8) {
-                        questionText = `[Paket B • Kelas 8 • Analisis Hubungan] ${profile.scenarioPrefix}, bagaimana keterkaitan antara "${topic}" dengan kondisi sosial-lingkungan pada kasus nomor ${nomor}?`;
-                    } else if (kelasNum === 9) {
-                        questionText = `[Paket B • Kelas 9 • Sintesis & Evaluasi] ${profile.scenarioPrefix}, solusi terpadu yang paling efektif untuk mengevaluasi permasalahan "${topic}" (Soal ${nomor}) adalah...`;
-                    } else if (kelasNum === 10) {
-                        questionText = `[Paket C • Kelas 10 • Analisis Teoretis] ${profile.scenarioPrefix}, prinsip dasar yang melandasi analisis fenomena "${topic}" pada studi kasus ke-${nomor} adalah...`;
-                    } else if (kelasNum === 11) {
-                        questionText = `[Paket C • Kelas 11 • Pemodelan Kompleks] ${profile.scenarioPrefix}, dampak sistemik yang muncul apabila aspek "${topic}" tidak dikelola secara proporsional (Soal ${nomor}) adalah...`;
-                    } else {
-                        questionText = `[Paket C • Kelas 12 • Evaluasi Kritis HOTS] ${profile.scenarioPrefix}, rumusan kebijakan atau sintesis pemecahan masalah tingkat lanjut untuk "${topic}" (Butir ${nomor}) adalah...`;
-                    }
-
-                    while (usedStems.has(questionText)) {
-                        questionText += ` [${uniqueKey}]`;
-                    }
-                    usedStems.add(questionText);
-
-                    const correctText = `Mampu ${profile.cognitiveVerb} terkait "${topic}" secara tepat sesuai capaian kurikulum ${paket} ${kelas} (Ref. ${uniqueKey})`;
-                    const distractors = [
-                        `Hanya menghafal istilah "${topic}" tanpa memahami konteks penerapan di ${kelas}`,
-                        `Mengabaikan fakta dan kaidah ilmiah dalam mengkaji "${topic}" pada jenjang ${paket}`,
-                        `Menarik kesimpulan sepihak tanpa melalui tahapan analisis ${topic} kelas ${kelasNum}`
+                    const contextPrompts = [
+                        `${profile.scenarioPrefix}, peserta diminta ${profile.cognitiveVerb} terkait materi "${topic}" pada mata pelajaran ${subject}. Tindakan atau prinsip yang paling tepat diterapkan adalah... (Butir ${nomor})`,
+                        `Perhatikan kajian ${subject} (${paket} ${kelas}) mengenai "${topic}". Berdasarkan capaian pembelajaran ${profile.levelName}, pernyataan yang paling akurat adalah... (Butir ${nomor})`,
+                        `Dalam penerapan nyata materi "${topic}" pada pelajaran ${subject} tingkat ${kelas}, indikator keberhasilan analisis yang sesuai adalah... (Butir ${nomor})`,
+                        `Studi kasus ${subject} (${paket} ${kelas} — ${topic}): Langkah sistematis untuk menyelesaikan permasalahan tersebut sesuai prinsip keilmuan adalah... (Butir ${nomor})`,
+                        `Evaluasi kompetensi ${subject} tingkat ${kelas} pada topik "${topic}": Kesimpulan utama yang mencerminkan pemahaman mendalam adalah... (Butir ${nomor})`
                     ];
-                    options = arrangeOptionsWithCorrect(correctText, distractors, correctIdx);
-                    explanation = `Pada jenjang ${paket} ${kelas} (${profile.levelName}), kompetensi yang diukur adalah kemampuan ${profile.cognitiveVerb} pada materi ${topic}.`;
+                    questionText = contextPrompts[nomor % contextPrompts.length];
+                    const correctOpt = `Menerapkan prinsip ${topic} secara sistematis, terukur, dan sesuai konteks ${paket} ${kelas}`;
+                    const distractors = [
+                        `Mengabaikan tahapan analisis ${topic} dan hanya menghafal istilah tanpa pemahaman`,
+                        `Menyamakan seluruh prosedur tanpa memperhatikan karakteristik ${kelas}`,
+                        `Mengambil kesimpulan secara sepihak tanpa mengacu pada kaidah ${subject}`
+                    ];
+                    options = arrangeOptionsWithCorrect(correctOpt, distractors, correctIdx);
+                    explanation = `Pada ${paket} ${kelas}, penguasaan ${topic} menuntut penerapan sistematis sesuai tingkat ${profile.levelName}.`;
                 }
+
+                if (usedStems.has(questionText)) {
+                    questionText += ` [Kode-${paket.replace(/\s+/g, "")}-${kelasNum}-${nomor}]`;
+                }
+                usedStems.add(questionText);
 
                 pgList.push({
                     number: nomor,
@@ -1391,71 +1404,211 @@
                 });
             }
 
-            const essayList = [];
-            for (let e = 0; e < 5; e++) {
-                const essayNum = 51 + e;
-                const topic = topics[e % topics.length];
-                let essayPrompt = "";
-                if (kelasNum <= 6) {
-                    essayPrompt = `[Uraian ${e + 1} • ${paket} ${kelas} • ${profile.levelName}] Tuliskan pengertian sederhana dan 2 contoh kegiatan sehari-hari yang berkaitan dengan materi "${topic}" pada pelajaran ${subject} kelas ${kelasNum}!`;
-                } else if (kelasNum <= 9) {
-                    essayPrompt = `[Uraian ${e + 1} • ${paket} ${kelas} • ${profile.levelName}] Analisislah hubungan sebab-akibat serta berikan contoh pemecahan masalah nyata dari materi "${topic}" dalam mata pelajaran ${subject} tingkat ${kelas}!`;
-                } else {
-                    essayPrompt = `[Uraian ${e + 1} • ${paket} ${kelas} • ${profile.levelName}] Lakukan evaluasi kritis dan rumuskan solusi strategis berbasis data/konsep terhadap permasalahan "${topic}" pada mata pelajaran ${subject} jenjang ${paket} ${kelas}!`;
-                }
-                essayList.push({
-                    number: essayNum,
+            const essayList = Array.from({ length: 5 }, (_, idx) => {
+                const eNum = 51 + idx;
+                const topic = topics[idx % topics.length];
+                return {
+                    number: eNum,
                     topic,
                     difficultyLevel: profile.levelName,
-                    question: essayPrompt,
-                    rubric: `Penilaian disesuaikan dengan tingkat kedalaman ${profile.levelName}: mencakup ketepatan konsep "${topic}", alur penalaran ${kelas}, serta relevansi contoh.`
-                });
-            }
+                    question: `[Uraian ${idx + 1} • ${paket} ${kelas}] Jelaskan secara rinci pemahaman dan langkah penerapan Anda mengenai "${topic}" dalam mata pelajaran ${subject} beserta contoh konkretnya di lingkungan sekitar!`,
+                    rubric: `Peserta mampu menjelaskan konsep ${topic} sesuai tingkat ${profile.levelName} dan memberikan contoh penerapan yang relevan.`
+                };
+            });
 
             return { pg: pgList, essay: essayList };
         }
 
-        // ==================== MANAJEMEN CONFIG, AKUN & HASIL ====================
-        function normalizeTutorEntry(item) {
-            if (typeof item === "string") {
-                return { name: item, photoDataUrl: "" };
+        // ==================== NAVIGASI TAMPILAN & MANAJEMEN KONFIGURASI ====================
+        window.navigateToView = function(viewId) {
+            ["studentView", "examView", "resultView", "staffDashboardView"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.toggle("hidden", id !== viewId);
+            });
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        };
+
+        function isCurrentUserAdmin() {
+            return Boolean(currentStaffUser && currentStaffUser.role === "ADMIN");
+        }
+
+        function normalizeTutorEntry(entry) {
+            if (typeof entry === "string") {
+                return { name: entry, photoDataUrl: "" };
             }
-            if (item && typeof item === "object") {
-                return { name: String(item.name || "Tutor PKBM Kartika Bhakti"), photoDataUrl: String(item.photoDataUrl || "") };
-            }
-            return { name: "Tutor PKBM Kartika Bhakti", photoDataUrl: "" };
+            return {
+                name: (entry && entry.name) ? String(entry.name) : "Tutor PKBM Kartika Bhakti",
+                photoDataUrl: (entry && entry.photoDataUrl) ? String(entry.photoDataUrl) : ""
+            };
         }
 
         function getActiveTutorProfile() {
             const list = (appConfig.savedTutors || []).map(normalizeTutorEntry);
-            const matched = list.find(t => t.name === appConfig.activeTutor);
-            if (matched) return matched;
-            return { name: appConfig.activeTutor || "Tutor PKBM Kartika Bhakti", photoDataUrl: appConfig.activeTutorPhoto || "" };
+            const found = list.find(t => t.name === appConfig.activeTutor);
+            if (found) return found;
+            return {
+                name: appConfig.activeTutor || "Tutor PKBM Kartika Bhakti",
+                photoDataUrl: appConfig.activeTutorPhoto || ""
+            };
         }
 
         function loadAppConfig() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEYS.CONFIG);
                 if (raw) {
-                    appConfig = { ...appConfig, ...JSON.parse(raw) };
+                    const parsed = JSON.parse(raw);
+                    appConfig = { ...appConfig, ...parsed };
                 }
             } catch (e) {}
             appConfig.savedTutors = (appConfig.savedTutors || []).map(normalizeTutorEntry);
+            if (appConfig.savedTutors.length === 0) {
+                appConfig.savedTutors = [{ name: "Tutor PKBM Kartika Bhakti", photoDataUrl: "" }];
+            }
             const activeProf = getActiveTutorProfile();
             appConfig.activeTutor = activeProf.name;
             appConfig.activeTutorPhoto = activeProf.photoDataUrl;
             applyConfigToUI();
         }
 
-        function saveAppConfig() {
+        function saveAppConfig(syncToCloud = true) {
             appConfig.savedTutors = (appConfig.savedTutors || []).map(normalizeTutorEntry);
             const activeProf = getActiveTutorProfile();
             appConfig.activeTutor = activeProf.name;
             appConfig.activeTutorPhoto = activeProf.photoDataUrl;
+            appConfig.updatedAt = Date.now();
             try {
                 localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(appConfig));
             } catch (e) {}
             applyConfigToUI();
+            if (syncToCloud) {
+                pushAppConfigToCloud();
+            }
+        }
+
+        function getCloudBaseUrls() {
+            const raw = getActiveCloudEndpoint();
+            if (!raw) return null;
+            if (raw.includes("firebaseio.com") || raw.includes("firebasedatabase.app")) {
+                const root = raw.replace(/\/evaluasi_kb\.json(\?.*)?$/, ".json");
+                return {
+                    isFirebase: true,
+                    resultsUrl: raw,
+                    configUrl: root.replace(/\.json(\?.*)?$/, "/evaluasi_kb_config.json"),
+                    unlocksUrl: root.replace(/\.json(\?.*)?$/, "/evaluasi_kb_unlocks.json")
+                };
+            }
+            return {
+                isFirebase: false,
+                scriptUrl: raw
+            };
+        }
+
+        async function pushAppConfigToCloud() {
+            const urls = getCloudBaseUrls();
+            if (!urls) return false;
+            const payload = {
+                ...appConfig,
+                // Kompres/batasi ukuran agar cepat dimuat di seluruh HP siswa
+                savedTutors: (appConfig.savedTutors || []).map(t => ({
+                    name: t.name,
+                    photoDataUrl: (t.photoDataUrl && t.photoDataUrl.length <= 65000) ? t.photoDataUrl : ""
+                })),
+                activeTutorPhoto: (appConfig.activeTutorPhoto && appConfig.activeTutorPhoto.length <= 65000) ? appConfig.activeTutorPhoto : "",
+                orgLogoDataUrl: (appConfig.orgLogoDataUrl && appConfig.orgLogoDataUrl.length <= 65000) ? appConfig.orgLogoDataUrl : "",
+                updatedAt: appConfig.updatedAt || Date.now()
+            };
+            try {
+                if (urls.isFirebase) {
+                    const res = await fetch(urls.configUrl, {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    });
+                    return res.ok;
+                } else {
+                    const res = await fetch(urls.scriptUrl, {
+                        method: "POST",
+                        headers: { "Content-Type": "text/plain;charset=utf-8" },
+                        body: JSON.stringify({ action: "SAVE_CONFIG", config: payload })
+                    });
+                    return res.ok;
+                }
+            } catch (e) {
+                return false;
+            }
+        }
+
+        async function pushUnlocksToCloud() {
+            const urls = getCloudBaseUrls();
+            if (!urls) return false;
+            try {
+                if (urls.isFirebase) {
+                    const res = await fetch(urls.unlocksUrl, {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(retakeUnlocks || {})
+                    });
+                    return res.ok;
+                } else {
+                    const res = await fetch(urls.scriptUrl, {
+                        method: "POST",
+                        headers: { "Content-Type": "text/plain;charset=utf-8" },
+                        body: JSON.stringify({ action: "SAVE_UNLOCKS", unlocks: retakeUnlocks || {} })
+                    });
+                    return res.ok;
+                }
+            } catch (e) {
+                return false;
+            }
+        }
+
+        async function syncAppConfigFromCloud() {
+            const urls = getCloudBaseUrls();
+            if (!urls) return;
+            try {
+                let remoteCfg = null;
+                let remoteUnlocks = null;
+                if (urls.isFirebase) {
+                    const [cfgRes, unlRes] = await Promise.all([
+                        fetch(urls.configUrl, { method: "GET", cache: "no-store" }),
+                        fetch(urls.unlocksUrl, { method: "GET", cache: "no-store" })
+                    ]);
+                    if (cfgRes.ok) remoteCfg = await cfgRes.json();
+                    if (unlRes.ok) remoteUnlocks = await unlRes.json();
+                } else {
+                    const sep = urls.scriptUrl.includes("?") ? "&" : "?";
+                    const res = await fetch(`${urls.scriptUrl}${sep}action=GET_CONFIG`, { method: "GET", cache: "no-store" });
+                    if (res.ok) {
+                        const data = await res.json();
+                        remoteCfg = data?.config || null;
+                        remoteUnlocks = data?.unlocks || null;
+                    }
+                }
+
+                if (remoteCfg && typeof remoteCfg === "object") {
+                    const localTime = Number(appConfig.updatedAt || 0);
+                    const remoteTime = Number(remoteCfg.updatedAt || 1);
+                    if (remoteTime >= localTime) {
+                        appConfig = { ...appConfig, ...remoteCfg };
+                        appConfig.savedTutors = (appConfig.savedTutors || []).map(normalizeTutorEntry);
+                        const activeProf = getActiveTutorProfile();
+                        appConfig.activeTutor = activeProf.name;
+                        appConfig.activeTutorPhoto = activeProf.photoDataUrl;
+                        try {
+                            localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(appConfig));
+                        } catch (e) {}
+                        applyConfigToUI();
+                    }
+                }
+
+                if (remoteUnlocks && typeof remoteUnlocks === "object") {
+                    retakeUnlocks = { ...retakeUnlocks, ...remoteUnlocks };
+                    try {
+                        localStorage.setItem(STORAGE_KEYS.UNLOCKS, JSON.stringify(retakeUnlocks));
+                    } catch (e) {}
+                    checkDuplicateStudentLive();
+                }
+            } catch (e) {}
         }
 
         function applyConfigToUI() {
@@ -1530,10 +1683,12 @@
             const sPrin = document.getElementById("settingPrincipalNameInput");
             const sKkm = document.getElementById("settingKkmInput");
             const sLock = document.getElementById("settingAttemptLockMode");
+            const sCloud = document.getElementById("settingCloudEndpointInput");
             if (sOrg) sOrg.value = appConfig.orgName;
             if (sPrin) sPrin.value = appConfig.principalName;
             if (sKkm) sKkm.value = appConfig.passingGrade;
             if (sLock) sLock.value = appConfig.attemptLockMode;
+            if (sCloud) sCloud.value = appConfig.cloudEndpointUrl || DEFAULT_CLOUD_ENDPOINT;
 
             renderSavedTutorsList();
         }
@@ -1580,33 +1735,166 @@
             } catch (e) {}
         }
 
-        function isCurrentUserAdmin() {
-            return Boolean(currentStaffUser && currentStaffUser.role === "ADMIN");
+        function getActiveCloudEndpoint() {
+            const url = String(appConfig.cloudEndpointUrl || DEFAULT_CLOUD_ENDPOINT).trim();
+            return url || DEFAULT_CLOUD_ENDPOINT;
         }
 
-        // ==================== NAVIGASI VIEW & ROLE ACCESS ====================
-        window.navigateToView = function(viewId) {
-            if (viewId === "staffDashboardView" && !currentStaffUser) {
-                openStaffLoginModal();
-                return;
+        function buildCompactCloudRecord(record) {
+            // Mengirim data lengkap namun ringkas agar cepat & ringan di jaringan HP seluler
+            const copy = { ...record };
+            if (copy.photoDataUrl && copy.photoDataUrl.length > 45000) {
+                copy.photoDataUrl = "";
             }
-            ["studentView", "examView", "resultView", "staffDashboardView"].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.classList.add("hidden");
-            });
-            const target = document.getElementById(viewId);
-            if (target) target.classList.remove("hidden");
+            return copy;
+        }
 
-            const navStudent = document.getElementById("navStudentBtn");
-            const navStaff = document.getElementById("navStaffBtn");
-            if (viewId === "staffDashboardView") {
-                navStaff.className = "px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-800 text-white shadow-sm flex items-center gap-1.5";
-                navStudent.className = "px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5";
-            } else {
-                navStudent.className = "px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-800 text-white shadow-sm flex items-center gap-1.5";
-                navStaff.className = "px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5";
+        async function pushSingleResultToCloud(record) {
+            const endpoint = getActiveCloudEndpoint();
+            if (!endpoint) return false;
+            const compact = buildCompactCloudRecord(record);
+            try {
+                if (endpoint.includes("firebaseio.com") || endpoint.includes("firebasedatabase.app")) {
+                    const itemUrl = endpoint.replace(/\.json(\?.*)?$/, `/${encodeURIComponent(record.id)}.json`);
+                    const res = await fetch(itemUrl, {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(compact)
+                    });
+                    return res.ok;
+                } else {
+                    const res = await fetch(endpoint, {
+                        method: "POST",
+                        headers: { "Content-Type": "text/plain;charset=utf-8" },
+                        body: JSON.stringify({ action: "SUBMIT_RESULT", record: compact })
+                    });
+                    return res.ok;
+                }
+            } catch (err) {
+                return false;
             }
-            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        async function syncResultsWithCloud(silent = true) {
+            const endpoint = getActiveCloudEndpoint();
+            const pill = document.getElementById("cloudSyncStatusPill");
+            if (!endpoint) return;
+
+            try {
+                await syncAppConfigFromCloud();
+                let remoteRecords = [];
+                if (endpoint.includes("firebaseio.com") || endpoint.includes("firebasedatabase.app")) {
+                    const res = await fetch(endpoint, { method: "GET", cache: "no-store" });
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && typeof data === "object") {
+                            remoteRecords = Object.values(data).filter(item => item && item.id && item.studentName);
+                        }
+                    }
+                } else {
+                    const sep = endpoint.includes("?") ? "&" : "?";
+                    const res = await fetch(`${endpoint}${sep}action=GET_RESULTS`, { method: "GET", cache: "no-store" });
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (Array.isArray(data)) remoteRecords = data;
+                        else if (data && Array.isArray(data.results)) remoteRecords = data.results;
+                    }
+                }
+
+                // Gabungkan data lokal & data dari semua HP secara unik berdasarkan ID
+                const mergedMap = new Map();
+                allResults.forEach(item => {
+                    if (item && item.id) mergedMap.set(item.id, item);
+                });
+                remoteRecords.forEach(item => {
+                    if (item && item.id) {
+                        const existing = mergedMap.get(item.id);
+                        if (existing && existing.photoDataUrl && !item.photoDataUrl) {
+                            item.photoDataUrl = existing.photoDataUrl;
+                        }
+                        mergedMap.set(item.id, item);
+                    }
+                });
+
+                const mergedList = Array.from(mergedMap.values());
+                const hadChanges = mergedList.length !== allResults.length;
+                allResults = mergedList;
+                saveAllResults();
+
+                // Kirim ulang data lokal yang belum sempat terunggah saat sinyal HP sempat putus
+                const remoteIds = new Set(remoteRecords.map(r => r.id));
+                for (const localItem of allResults) {
+                    if (!remoteIds.has(localItem.id)) {
+                        pushSingleResultToCloud(localItem);
+                    }
+                }
+
+                if (pill) {
+                    pill.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30";
+                    pill.innerHTML = `<i class="fa-solid fa-cloud mr-1"></i>Terhubung Cloud (${allResults.length} Data)`;
+                }
+
+                if (currentStaffUser) {
+                    refreshAdminResultsDashboard();
+                }
+                checkDuplicateStudentLive();
+                if (!silent) {
+                    showToast(`Sinkronisasi selesai! Total ${allResults.length} data siswa dari semua HP dimuat.`, "success");
+                }
+            } catch (err) {
+                if (pill) {
+                    pill.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30";
+                    pill.innerHTML = `<i class="fa-solid fa-wifi mr-1"></i>Mode Offline (Tersimpan di HP)`;
+                }
+                if (!silent) {
+                    showToast("Menggunakan penyimpanan lokal HP (periksa koneksi internet untuk sinkron cloud).", "info");
+                }
+            }
+        }
+
+        async function clearCloudResults() {
+            const endpoint = getActiveCloudEndpoint();
+            if (!endpoint) return;
+            try {
+                if (endpoint.includes("firebaseio.com") || endpoint.includes("firebasedatabase.app")) {
+                    await fetch(endpoint, { method: "DELETE" });
+                } else {
+                    await fetch(endpoint, {
+                        method: "POST",
+                        headers: { "Content-Type": "text/plain;charset=utf-8" },
+                        body: JSON.stringify({ action: "CLEAR_ALL" })
+                    });
+                }
+            } catch (e) {}
+        }
+
+        window.copyGoogleAppsScriptTemplate = function() {
+            const code = `function doGet(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Hasil") || SpreadsheetApp.getActiveSpreadsheet().insertSheet("Hasil");
+  var rows = sheet.getDataRange().getValues();
+  var out = [];
+  for (var i = 1; i < rows.length; i++) {
+    if (rows[i][1]) out.push(JSON.parse(rows[i][1]));
+  }
+  return ContentService.createTextOutput(JSON.stringify({ results: out })).setMimeType(ContentService.MimeType.JSON);
+}
+function doPost(e) {
+  var body = JSON.parse(e.postData.contents);
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Hasil") || SpreadsheetApp.getActiveSpreadsheet().insertSheet("Hasil");
+  if (body.action === "CLEAR_ALL") { sheet.clear(); return ContentService.createTextOutput("OK"); }
+  if (body.record) {
+    if (sheet.getLastRow() === 0) sheet.appendRow(["ID", "JSON_DATA", "NAMA", "PAKET", "KELAS", "MAPEL", "SKOR"]);
+    sheet.appendRow([body.record.id, JSON.stringify(body.record), body.record.studentName, body.record.paket, body.record.kelas, body.record.subject, body.record.pgScore]);
+  }
+  return ContentService.createTextOutput("OK");
+}`;
+            const ta = document.createElement("textarea");
+            ta.value = code;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            showToast("Kode Google Apps Script berhasil disalin! Paste di script.google.com lalu Deploy Web App.", "success");
         };
 
         window.backToStudentHome = function() {
@@ -1915,6 +2203,7 @@
             const normName = normalizeStudentNameKey(activeExamMeta.studentName);
             delete retakeUnlocks[`${normName}__${activeExamMeta.subject}`];
             delete retakeUnlocks[`${normName}__ALL`];
+            pushUnlocksToCloud();
 
             const record = {
                 id: "RES_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
@@ -1939,6 +2228,7 @@
             hasDownloadedAllSnapshot = false;
             saveAllResults();
             updateClearDataButtonState();
+            pushSingleResultToCloud(record);
 
             // Reset form siswa agar siap untuk peserta berikutnya
             document.getElementById("studentRegistrationForm").reset();
@@ -2451,7 +2741,8 @@
             retakeUnlocks[`${normName}__${rec.subject}`] = true;
             retakeUnlocks[`${normName}__ALL`] = true;
             saveAllResults();
-            showToast(`Akses pengerjaan ulang dibuka untuk ${rec.studentName} (${rec.subject}).`, "success");
+            pushUnlocksToCloud();
+            showToast(`Akses pengerjaan ulang dibuka di semua HP untuk ${rec.studentName} (${rec.subject}).`, "success");
         };
 
         function exportResultsCsv(records, filename) {
@@ -2760,6 +3051,10 @@
                 if (sub1) params.set("mapel1", sub1);
                 if (sub2) params.set("mapel2", sub2);
             }
+            const customCloud = getActiveCloudEndpoint();
+            if (customCloud && customCloud !== DEFAULT_CLOUD_ENDPOINT) {
+                params.set("db", customCloud);
+            }
 
             const qs = params.toString();
             return qs ? `${baseUrl}?${qs}` : baseUrl;
@@ -2921,6 +3216,11 @@
 
         function applyUrlExamPresetToStudentForm() {
             const params = new URLSearchParams(window.location.search);
+            const paramDb = params.get("db");
+            if (paramDb && paramDb.startsWith("http")) {
+                appConfig.cloudEndpointUrl = paramDb;
+                saveAppConfig();
+            }
             const paramPaket = params.get("paket");
             const paramKelas = params.get("kelas");
             const paramMode = params.get("mode");
@@ -3011,6 +3311,17 @@
             loadAppConfig();
             loadStaffAccounts();
             loadAllResults();
+            applyUrlExamPresetToStudentForm();
+            syncResultsWithCloud(true);
+
+            // Sinkronisasi otomatis setiap 8 detik baik di HP Siswa maupun Panel Guru/Admin
+            setInterval(() => {
+                syncResultsWithCloud(true);
+            }, 8000);
+
+            document.getElementById("syncNowResultsBtn")?.addEventListener("click", () => {
+                syncResultsWithCloud(false);
+            });
 
             document.getElementById("studentNameInput")?.addEventListener("input", checkDuplicateStudentLive);
 
@@ -3019,66 +3330,20 @@
                     const pkt = radio.value;
                     const kelasSel = document.getElementById("studentKelasSelect");
                     const subSel = document.getElementById("studentSubjectSelect");
+                    if (!kelasSel || !subSel) return;
+
+                    const kelasArr = PAKET_KELAS_MAP[pkt] || [];
                     kelasSel.disabled = false;
-                    kelasSel.innerHTML = `<option value="">-- Pilih Kelas (${pkt}) --</option>` +
-                        (PAKET_KELAS_MAP[pkt] || []).map(k => `<option value="${k}">${k}</option>`).join("");
+                    kelasSel.innerHTML = `<option value="">-- Pilih Kelas --</option>` +
+                        kelasArr.map(k => `<option value="${k}">${k}</option>`).join("");
+
                     subSel.disabled = false;
+                    const subjects = getSubjectsForPaketAndKelas(pkt, "");
                     subSel.innerHTML = `<option value="">-- Pilih Mata Pelajaran --</option>` +
-                        getSubjectsForPaketAndKelas(pkt, "").map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+                        subjects.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+
                     filterStudentSubjectDropdownByUrlPreset();
                     checkDuplicateStudentLive();
-                });
-            });
-
-            document.getElementById("studentKelasSelect")?.addEventListener("change", () => {
-                const pkt = document.querySelector('input[name="studentPaketRadio"]:checked')?.value || "";
-                const kls = document.getElementById("studentKelasSelect")?.value || "";
-                const subSel = document.getElementById("studentSubjectSelect");
-                if (!pkt || !subSel) return;
-                const prevSub = subSel.value;
-                const subjects = getSubjectsForPaketAndKelas(pkt, kls);
-                subSel.innerHTML = `<option value="">-- Pilih Mata Pelajaran --</option>` +
-                    subjects.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
-                if (subjects.includes(prevSub)) {
-                    subSel.value = prevSub;
-                }
-                filterStudentSubjectDropdownByUrlPreset();
-                checkDuplicateStudentLive();
-            });
-
-            document.getElementById("studentSubjectSelect")?.addEventListener("change", checkDuplicateStudentLive);
-
-            // Kamera & Galeri Siswa
-            document.getElementById("openCameraBtn")?.addEventListener("click", async () => {
-                stopCameraStream();
-                const modal = document.getElementById("cameraCaptureModal");
-                const video = document.getElementById("cameraVideoElement");
-                if (!navigator.mediaDevices?.getUserMedia) {
-                    showToast("Kamera tidak didukung di browser ini. Silakan pilih dari galeri.", "error");
-                    return;
-                }
-                try {
-                    cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
-                    video.srcObject = cameraStream;
-                    modal.classList.remove("hidden");
-                } catch (e) {
-                    showToast("Izin kamera ditolak. Gunakan tombol Pilih dari Galeri.", "error");
-                }
-            });
-
-            document.getElementById("closeCameraBtn")?.addEventListener("click", () => {
-                stopCameraStream();
-                closeModal("cameraCaptureModal");
-            });
-
-            document.getElementById("snapPhotoBtn")?.addEventListener("click", () => {
-                const video = document.getElementById("cameraVideoElement");
-                if (!video || !video.videoWidth) return;
-                processCroppedPortraitPhoto(video, dataUrl => {
-                    setStudentPhotoPreview(dataUrl);
-                    stopCameraStream();
-                    closeModal("cameraCaptureModal");
-                    showToast("Pas foto berhasil diambil!", "success");
                 });
             });
 
@@ -3199,16 +3464,16 @@
                 }
             });
 
-            document.getElementById("downloadAllPackagesPdfBtn")?.addEventListener("click", exportAllPackagesPdf);
-
-            document.getElementById("clearAllDataBtn")?.addEventListener("click", () => {
+            document.getElementById("clearAllDataBtn")?.addEventListener("click", async () => {
                 if (!isCurrentUserAdmin() || !hasDownloadedAllSnapshot) return;
                 allResults = [];
                 retakeUnlocks = {};
                 hasDownloadedAllSnapshot = false;
                 saveAllResults();
+                await clearCloudResults();
+                await pushUnlocksToCloud();
                 refreshAdminResultsDashboard();
-                showToast("Seluruh data evaluasi masuk telah berhasil dikosongkan.", "info");
+                showToast("Seluruh data evaluasi masuk (lokal & cloud) telah berhasil dikosongkan.", "info");
             });
 
             // Bagikan Link Ujian (Semua Pelajaran, 1 Pelajaran, atau 2 Pelajaran)
@@ -3325,8 +3590,11 @@
                 appConfig.principalName = document.getElementById("settingPrincipalNameInput").value.trim() || "Kepala PKBM Kartika Bhakti";
                 appConfig.passingGrade = Number(document.getElementById("settingKkmInput").value) || 70;
                 appConfig.attemptLockMode = document.getElementById("settingAttemptLockMode").value;
+                const cloudInput = document.getElementById("settingCloudEndpointInput")?.value.trim();
+                appConfig.cloudEndpointUrl = cloudInput || DEFAULT_CLOUD_ENDPOINT;
                 saveAppConfig();
-                showToast("Pengaturan lembaga & KKM berhasil disimpan!", "success");
+                syncResultsWithCloud(false);
+                showToast("Pengaturan lembaga, KKM, & server sinkronisasi berhasil disimpan!", "success");
             });
 
             document.getElementById("addSaveTutorBtn")?.addEventListener("click", handleAddOrSaveTutor);
